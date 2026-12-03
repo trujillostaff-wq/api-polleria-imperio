@@ -1,0 +1,31 @@
+{
+  "name": "api-polleria-imperio",
+  "version": "1.0.0",
+  "description": "API REST del Sistema Polleria El Imperio - Actividad Integradora Servicios de TI (Grupo 01)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "polleria",
+    "api-rest",
+    "express",
+    "mysql",
+    "jwt",
+    "swagger"
+  ],
+  "author": "Grupo 01 - Servicios de TI - IESP Vigil",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-validator": "^7.2.1",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.14.0",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.7.0"
+  }
+}
