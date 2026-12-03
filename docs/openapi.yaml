@@ -1,0 +1,1017 @@
+openapi: 3.0.3
+info:
+  title: API REST - Pollería El Imperio (Grupo 01)
+  version: 1.0.0
+  description: >-
+    API REST desarrollada para la Actividad Integradora de Servicios de TI
+    (IESP Vigil). Gestiona los recursos de Pedidos, Productos, Clientes y
+    Proveedores sobre la base de datos MySQL sistema_polleria_imperio_g01,
+    con autenticación JWT, control de roles (ADMIN y CAJERO) y eliminación lógica.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Servidor local de desarrollo
+
+tags:
+  - name: Autenticación
+    description: Inicio de sesión con bcrypt y obtención del token JWT
+  - name: Pedidos
+    description: Integrante 1 - Gestión de pedidos y detalles con transacciones SQL
+  - name: Productos
+    description: Integrante 2 - Gestión de carta y stock de productos
+  - name: Clientes
+    description: Integrante 3 - Gestión de clientes y puntos de fidelidad
+  - name: Proveedores
+    description: Integrante 4 - Gestión de proveedores e insumos
+  - name: Categorías (Auxiliar)
+    description: Tabla auxiliar de categorías para productos
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token obtenido en POST /auth/login
+
+  parameters:
+    BuscarParam:
+      name: buscar
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Texto de búsqueda parcial
+    PaginaParam:
+      name: pagina
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: Número de página
+    LimiteParam:
+      name: limite
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+      description: Registros por página
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Identificador numérico del registro
+
+  responses:
+    Error400:
+      description: Datos de entrada inválidos o referencia inexistente
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorRespuesta"
+    Error401:
+      description: Token ausente, inválido o expirado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorRespuesta"
+    Error403:
+      description: Rol sin permisos para ejecutar la operación
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorRespuesta"
+    Error404:
+      description: Registro no encontrado o inactivo
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorRespuesta"
+    Error409:
+      description: Conflicto por campo único duplicado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorRespuesta"
+
+  schemas:
+    ErrorRespuesta:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: false
+        mensaje:
+          type: string
+          example: Datos de entrada invalidos.
+        errores:
+          type: array
+          items:
+            type: object
+            properties:
+              campo:
+                type: string
+              mensaje:
+                type: string
+
+    Paginacion:
+      type: object
+      properties:
+        pagina:
+          type: integer
+          example: 1
+        limite:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 10
+        totalPaginas:
+          type: integer
+          example: 1
+
+    LoginRequest:
+      type: object
+      required: [usuario, password]
+      properties:
+        usuario:
+          type: string
+          example: admin_imperio
+        password:
+          type: string
+          example: admin123
+
+    LoginResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        mensaje:
+          type: string
+          example: Inicio de sesion exitoso.
+        token:
+          type: string
+        usuario:
+          type: object
+          properties:
+            id:
+              type: integer
+            usuario:
+              type: string
+            nombre_completo:
+              type: string
+            rol:
+              type: string
+              enum: [ADMIN, CAJERO]
+
+    ProveedorInput:
+      type: object
+      required: [ruc, razon_social, contacto, telefono, rubro, direccion]
+      properties:
+        ruc:
+          type: string
+          example: "20609988771"
+        razon_social:
+          type: string
+          example: Distribuidora Avicola del Norte S.A.C.
+        contacto:
+          type: string
+          example: Marco Antonio Ruiz
+        telefono:
+          type: string
+          example: "987456123"
+        correo:
+          type: string
+          nullable: true
+          example: ventas@avicolanorte.pe
+        rubro:
+          type: string
+          example: Aves y carnes
+        direccion:
+          type: string
+          example: Av. Los Proceres 850, Lima
+
+    ProveedorPatch:
+      type: object
+      properties:
+        ruc:
+          type: string
+        razon_social:
+          type: string
+        contacto:
+          type: string
+        telefono:
+          type: string
+          example: "999888777"
+        correo:
+          type: string
+          nullable: true
+        rubro:
+          type: string
+        direccion:
+          type: string
+
+    ClienteInput:
+      type: object
+      required: [documento, nombres, telefono, direccion, referencia]
+      properties:
+        documento:
+          type: string
+          example: "46852139"
+        nombres:
+          type: string
+          example: Rosa Elena Gutierrez Salas
+        telefono:
+          type: string
+          example: "951753852"
+        correo:
+          type: string
+          nullable: true
+          example: rosa.gutierrez@example.com
+        direccion:
+          type: string
+          example: Av. Coronel Mendoza 740
+        referencia:
+          type: string
+          example: Frente al banco
+        puntos_fidelidad:
+          type: integer
+          minimum: 0
+          example: 50
+
+    ClientePatch:
+      type: object
+      properties:
+        documento:
+          type: string
+        nombres:
+          type: string
+        telefono:
+          type: string
+        correo:
+          type: string
+          nullable: true
+        direccion:
+          type: string
+        referencia:
+          type: string
+        puntos_fidelidad:
+          type: integer
+          minimum: 0
+          example: 180
+
+    ProductoInput:
+      type: object
+      required: [codigo, nombre, descripcion, precio, stock, categoria_id, proveedor_id]
+      properties:
+        codigo:
+          type: string
+          example: POL-011
+        nombre:
+          type: string
+          example: 1/4 Pollo a la Brasa con Chaufa
+        descripcion:
+          type: string
+          example: Cuarto de pollo con arroz chaufa, papas y cremas
+        precio:
+          type: number
+          format: float
+          example: 25.50
+        stock:
+          type: integer
+          minimum: 0
+          example: 40
+        categoria_id:
+          type: integer
+          example: 1
+        proveedor_id:
+          type: integer
+          example: 1
+
+    ProductoPatch:
+      type: object
+      properties:
+        codigo:
+          type: string
+        nombre:
+          type: string
+        descripcion:
+          type: string
+        precio:
+          type: number
+          format: float
+          example: 26.90
+        stock:
+          type: integer
+          minimum: 0
+          example: 35
+        categoria_id:
+          type: integer
+        proveedor_id:
+          type: integer
+
+    DetallePedidoInput:
+      type: object
+      required: [producto_id, cantidad]
+      properties:
+        producto_id:
+          type: integer
+          example: 1
+        cantidad:
+          type: integer
+          minimum: 1
+          example: 2
+
+    PedidoInput:
+      type: object
+      required: [codigo_pedido, cliente_id, tipo_atencion, mesa_o_direccion, detalles]
+      properties:
+        codigo_pedido:
+          type: string
+          example: PED-2026-011
+        cliente_id:
+          type: integer
+          example: 1
+        tipo_atencion:
+          type: string
+          enum: [SALON, LLEVAR, DELIVERY]
+          example: SALON
+        mesa_o_direccion:
+          type: string
+          example: Mesa 05
+        estado:
+          type: string
+          enum: [PENDIENTE, EN_PREPARACION, ENTREGADO, CANCELADO]
+          example: PENDIENTE
+        detalles:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/DetallePedidoInput"
+
+    PedidoPutInput:
+      type: object
+      required: [codigo_pedido, cliente_id, tipo_atencion, mesa_o_direccion, estado, detalles]
+      properties:
+        codigo_pedido:
+          type: string
+          example: PED-2026-011
+        cliente_id:
+          type: integer
+          example: 1
+        tipo_atencion:
+          type: string
+          enum: [SALON, LLEVAR, DELIVERY]
+          example: DELIVERY
+        mesa_o_direccion:
+          type: string
+          example: Av. Bolognesi 450
+        estado:
+          type: string
+          enum: [PENDIENTE, EN_PREPARACION, ENTREGADO, CANCELADO]
+          example: EN_PREPARACION
+        detalles:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/DetallePedidoInput"
+
+    PedidoPatch:
+      type: object
+      properties:
+        codigo_pedido:
+          type: string
+        cliente_id:
+          type: integer
+        tipo_atencion:
+          type: string
+          enum: [SALON, LLEVAR, DELIVERY]
+        mesa_o_direccion:
+          type: string
+        estado:
+          type: string
+          enum: [PENDIENTE, EN_PREPARACION, ENTREGADO, CANCELADO]
+          example: ENTREGADO
+        detalles:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/DetallePedidoInput"
+
+paths:
+  # ==========================================================================
+  # AUTENTICACION
+  # ==========================================================================
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión y obtener token JWT
+      description: Valida usuario y contraseña con bcrypt. Roles disponibles ADMIN y CAJERO.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Autenticación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /auth/perfil:
+    get:
+      tags: [Autenticación]
+      summary: Consultar perfil del usuario autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Perfil del usuario vigente
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  # ==========================================================================
+  # CATEGORIAS (AUXILIAR)
+  # ==========================================================================
+  /categorias/resumen:
+    get:
+      tags: [Categorías (Auxiliar)]
+      summary: Listado corto de categorías activas (para desplegables)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista corta de categorías
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  # ==========================================================================
+  # RECURSO 1: PEDIDOS (7 ENDPOINTS)
+  # ==========================================================================
+  /pedidos:
+    get:
+      tags: [Pedidos]
+      summary: Listar pedidos activos con búsqueda y paginación (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BuscarParam"
+        - $ref: "#/components/parameters/PaginaParam"
+        - $ref: "#/components/parameters/LimiteParam"
+      responses:
+        "200":
+          description: Listado paginado de pedidos
+        "401":
+          $ref: "#/components/responses/Error401"
+    post:
+      tags: [Pedidos]
+      summary: Registrar un nuevo pedido con sus detalles (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoInput"
+      responses:
+        "201":
+          description: Pedido creado con total calculado en transacción SQL
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "409":
+          $ref: "#/components/responses/Error409"
+
+  /pedidos/resumen:
+    get:
+      tags: [Pedidos]
+      summary: Listado corto de pedidos activos sin paginar (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista corta de pedidos (id, codigo_pedido, estado, total)
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /pedidos/{id}:
+    get:
+      tags: [Pedidos]
+      summary: Consultar pedido por ID incluyendo sus detalles (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Pedido encontrado con arreglo detalles
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+    put:
+      tags: [Pedidos]
+      summary: Actualización completa de un pedido y sus detalles (solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoPutInput"
+      responses:
+        "200":
+          description: Pedido actualizado completamente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    patch:
+      tags: [Pedidos]
+      summary: Actualización parcial de un pedido, ej. cambio de estado (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoPatch"
+      responses:
+        "200":
+          description: Pedido actualizado parcialmente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    delete:
+      tags: [Pedidos]
+      summary: Eliminación lógica de un pedido (activo = 0, solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Pedido eliminado lógicamente
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+
+  # ==========================================================================
+  # RECURSO 2: PRODUCTOS (7 ENDPOINTS)
+  # ==========================================================================
+  /productos:
+    get:
+      tags: [Productos]
+      summary: Listar productos activos con búsqueda y paginación (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BuscarParam"
+        - $ref: "#/components/parameters/PaginaParam"
+        - $ref: "#/components/parameters/LimiteParam"
+      responses:
+        "200":
+          description: Listado paginado de productos
+        "401":
+          $ref: "#/components/responses/Error401"
+    post:
+      tags: [Productos]
+      summary: Registrar un nuevo producto (solo ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductoInput"
+      responses:
+        "201":
+          description: Producto registrado
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "409":
+          $ref: "#/components/responses/Error409"
+
+  /productos/resumen:
+    get:
+      tags: [Productos]
+      summary: Listado corto de productos activos sin paginar (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista corta de productos (id, codigo, nombre, precio, stock)
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /productos/{id}:
+    get:
+      tags: [Productos]
+      summary: Consultar producto por ID (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Producto encontrado
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+    put:
+      tags: [Productos]
+      summary: Actualización completa de un producto (solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductoInput"
+      responses:
+        "200":
+          description: Producto actualizado completamente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    patch:
+      tags: [Productos]
+      summary: Actualización parcial de un producto, ej. precio o stock (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductoPatch"
+      responses:
+        "200":
+          description: Producto actualizado parcialmente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    delete:
+      tags: [Productos]
+      summary: Eliminación lógica de un producto (activo = 0, solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Producto eliminado lógicamente
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+
+  # ==========================================================================
+  # RECURSO 3: CLIENTES (7 ENDPOINTS)
+  # ==========================================================================
+  /clientes:
+    get:
+      tags: [Clientes]
+      summary: Listar clientes activos con búsqueda y paginación (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BuscarParam"
+        - $ref: "#/components/parameters/PaginaParam"
+        - $ref: "#/components/parameters/LimiteParam"
+      responses:
+        "200":
+          description: Listado paginado de clientes
+        "401":
+          $ref: "#/components/responses/Error401"
+    post:
+      tags: [Clientes]
+      summary: Registrar un nuevo cliente (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteInput"
+      responses:
+        "201":
+          description: Cliente registrado
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "409":
+          $ref: "#/components/responses/Error409"
+
+  /clientes/resumen:
+    get:
+      tags: [Clientes]
+      summary: Listado corto de clientes activos sin paginar (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista corta de clientes (id, documento, nombres)
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /clientes/{id}:
+    get:
+      tags: [Clientes]
+      summary: Consultar cliente por ID (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Cliente encontrado
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+    put:
+      tags: [Clientes]
+      summary: Actualización completa de un cliente (solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClienteInput"
+      responses:
+        "200":
+          description: Cliente actualizado completamente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    patch:
+      tags: [Clientes]
+      summary: Actualización parcial de un cliente, ej. puntos_fidelidad o teléfono (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientePatch"
+      responses:
+        "200":
+          description: Cliente actualizado parcialmente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    delete:
+      tags: [Clientes]
+      summary: Eliminación lógica de un cliente (activo = 0, solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Cliente eliminado lógicamente
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+
+  # ==========================================================================
+  # RECURSO 4: PROVEEDORES (7 ENDPOINTS)
+  # ==========================================================================
+  /proveedores:
+    get:
+      tags: [Proveedores]
+      summary: Listar proveedores activos con búsqueda y paginación (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BuscarParam"
+        - $ref: "#/components/parameters/PaginaParam"
+        - $ref: "#/components/parameters/LimiteParam"
+      responses:
+        "200":
+          description: Listado paginado de proveedores
+        "401":
+          $ref: "#/components/responses/Error401"
+    post:
+      tags: [Proveedores]
+      summary: Registrar un nuevo proveedor (solo ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProveedorInput"
+      responses:
+        "201":
+          description: Proveedor registrado
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "409":
+          $ref: "#/components/responses/Error409"
+
+  /proveedores/resumen:
+    get:
+      tags: [Proveedores]
+      summary: Listado corto de proveedores activos sin paginar (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista corta de proveedores (id, ruc, razon_social)
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /proveedores/{id}:
+    get:
+      tags: [Proveedores]
+      summary: Consultar proveedor por ID (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Proveedor encontrado
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+    put:
+      tags: [Proveedores]
+      summary: Actualización completa de un proveedor (solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProveedorInput"
+      responses:
+        "200":
+          description: Proveedor actualizado completamente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    patch:
+      tags: [Proveedores]
+      summary: Actualización parcial de un proveedor, ej. teléfono o contacto (ADMIN, CAJERO)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProveedorPatch"
+      responses:
+        "200":
+          description: Proveedor actualizado parcialmente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+    delete:
+      tags: [Proveedores]
+      summary: Eliminación lógica de un proveedor (activo = 0, solo ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Proveedor eliminado lógicamente
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
