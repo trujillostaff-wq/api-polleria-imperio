@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pollería El Imperio | Panel de Pruebas API REST</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- VISTA DE LOGIN -->
+  <section id="login-view" class="login-wrapper">
+    <div class="login-card">
+      <div class="brand-header">
+        <div class="brand-badge">G01 · SERVICIOS DE TI</div>
+        <h1>Pollería El Imperio</h1>
+        <p>Panel de Pruebas de la API REST con JWT y Control de Roles</p>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <div class="form-group">
+          <label for="login-usuario">Usuario</label>
+          <input type="text" id="login-usuario" placeholder="Ej. admin_imperio o cajero_turno1" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <input type="password" id="login-password" placeholder="Ingrese su contraseña" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Iniciar Sesión</button>
+      </form>
+
+      <div id="login-alert" class="alert hidden"></div>
+
+      <div class="login-hint">
+        <strong>Usuarios registrados en la BD oficial:</strong>
+        <span><code>admin_imperio</code> (Rol: ADMIN) · <code>cajero_turno1</code> (Rol: CAJERO)</span>
+        <a href="./api-docs" target="_blank" rel="noopener">Abrir documentación Swagger (/api-docs)</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA PRINCIPAL -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-dot"></span>
+        <div>
+          <strong>Pollería El Imperio</strong>
+          <small>API REST v1 · Grupo 01</small>
+        </div>
+      </div>
+
+      <div class="topbar-user">
+        <a href="./api-docs" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Swagger UI</a>
+        <div class="user-chip">
+          <span id="user-name">Usuario</span>
+          <span id="user-role" class="role-badge">ROL</span>
+        </div>
+        <button id="btn-logout" class="btn btn-danger btn-sm">Cerrar Sesión</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Recursos de la API">
+      <button class="tab active" data-tab="pedidos">1. Pedidos</button>
+      <button class="tab" data-tab="productos">2. Productos</button>
+      <button class="tab" data-tab="clientes">3. Clientes</button>
+      <button class="tab" data-tab="proveedores">4. Proveedores</button>
+    </nav>
+
+    <main class="container">
+      <!-- BANNER GLOBAL DE RESPUESTA HTTP -->
+      <div id="api-status-bar" class="status-bar hidden">
+        <span id="api-status-code" class="status-code">HTTP 200</span>
+        <span id="api-status-msg">Listo.</span>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- SECCION 1: PEDIDOS -->
+      <!-- ================================================================ -->
+      <section id="tab-pedidos" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Gestión de Pedidos</h2>
+            <p>Recurso principal (Integrante 1) · Transacciones SQL con <code>sti_g01_detalle_pedidos</code></p>
+          </div>
+          <div class="resumen-box">
+            <label for="pedidos-resumen-select">Listado corto (/pedidos/resumen):</label>
+            <select id="pedidos-resumen-select"></select>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="pedidos-buscar" placeholder="Buscar por código, cliente, mesa o estado..." />
+          <button class="btn btn-secondary" onclick="cargarPedidos(1)">Buscar</button>
+          <div class="id-lookup">
+            <input type="number" id="pedidos-id-input" min="1" placeholder="ID (ej. 1 o 999)" />
+            <button class="btn btn-outline" onclick="consultarPorId('pedidos')">Consultar por ID</button>
+          </div>
+          <button class="btn btn-primary" id="btn-nuevo-pedido" onclick="abrirFormPedido()">+ Nuevo Pedido</button>
+        </div>
+        <div id="pedidos-id-result" class="id-result-box hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Código</th>
+                <th>Cliente</th>
+                <th>Atención</th>
+                <th>Mesa / Dirección</th>
+                <th>Total (S/)</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="pedidos-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button class="btn btn-outline btn-sm" id="pedidos-prev">Anterior</button>
+          <span id="pedidos-page-info">Página 1 de 1</span>
+          <button class="btn btn-outline btn-sm" id="pedidos-next">Siguiente</button>
+        </div>
+
+        <!-- Formulario POST / PUT de Pedidos -->
+        <form id="pedido-form" class="card-form hidden">
+          <h3 id="pedido-form-title">Registrar Pedido</h3>
+          <input type="hidden" id="pedido-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="pedido-codigo">Código Pedido *</label>
+              <input type="text" id="pedido-codigo" placeholder="PED-2026-011" required />
+            </div>
+            <div class="form-group">
+              <label for="pedido-cliente">Cliente * (desde /clientes/resumen)</label>
+              <select id="pedido-cliente" required></select>
+            </div>
+            <div class="form-group">
+              <label for="pedido-tipo">Tipo Atención *</label>
+              <select id="pedido-tipo" required>
+                <option value="SALON">SALON</option>
+                <option value="LLEVAR">LLEVAR</option>
+                <option value="DELIVERY">DELIVERY</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pedido-mesa">Mesa o Dirección *</label>
+              <input type="text" id="pedido-mesa" placeholder="Mesa 05 o Av. Bolognesi 450" required />
+            </div>
+            <div class="form-group">
+              <label for="pedido-estado">Estado *</label>
+              <select id="pedido-estado" required>
+                <option value="PENDIENTE">PENDIENTE</option>
+                <option value="EN_PREPARACION">EN_PREPARACION</option>
+                <option value="ENTREGADO">ENTREGADO</option>
+                <option value="CANCELADO">CANCELADO</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="detalles-box">
+            <div class="detalles-header">
+              <strong>Detalle del Pedido (productos desde /productos/resumen)</strong>
+              <button type="button" class="btn btn-outline btn-sm" onclick="agregarFilaDetalle()">+ Agregar Producto</button>
+            </div>
+            <div id="pedido-detalles-list"></div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Guardar Pedido</button>
+            <button type="button" class="btn btn-outline" onclick="cerrarForm('pedido-form')">Cancelar</button>
+          </div>
+        </form>
+
+        <!-- Modal/Panel simple de detalle -->
+        <div id="pedido-detalle-view" class="card-form hidden">
+          <div class="detalles-header">
+            <h3 id="pedido-detalle-titulo">Detalle del Pedido</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="cerrarForm('pedido-detalle-view')">Cerrar</button>
+          </div>
+          <div id="pedido-detalle-contenido"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECCION 2: PRODUCTOS -->
+      <!-- ================================================================ -->
+      <section id="tab-productos" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Gestión de Productos</h2>
+            <p>Recurso principal (Integrante 2) · Relacionado con Categorías y Proveedores</p>
+          </div>
+          <div class="resumen-box">
+            <label for="productos-resumen-select">Listado corto (/productos/resumen):</label>
+            <select id="productos-resumen-select"></select>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="productos-buscar" placeholder="Buscar por código, nombre, categoría o proveedor..." />
+          <button class="btn btn-secondary" onclick="cargarProductos(1)">Buscar</button>
+          <div class="id-lookup">
+            <input type="number" id="productos-id-input" min="1" placeholder="ID (ej. 1 o 999)" />
+            <button class="btn btn-outline" onclick="consultarPorId('productos')">Consultar por ID</button>
+          </div>
+          <button class="btn btn-primary" id="btn-nuevo-producto" data-admin-only="true" onclick="abrirFormProducto()">+ Nuevo Producto</button>
+        </div>
+        <div id="productos-id-result" class="id-result-box hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Categoría</th>
+                <th>Proveedor</th>
+                <th>Precio (S/)</th>
+                <th>Stock</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="productos-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button class="btn btn-outline btn-sm" id="productos-prev">Anterior</button>
+          <span id="productos-page-info">Página 1 de 1</span>
+          <button class="btn btn-outline btn-sm" id="productos-next">Siguiente</button>
+        </div>
+
+        <form id="producto-form" class="card-form hidden">
+          <h3 id="producto-form-title">Registrar Producto</h3>
+          <input type="hidden" id="producto-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="producto-codigo">Código *</label>
+              <input type="text" id="producto-codigo" placeholder="POL-011" required />
+            </div>
+            <div class="form-group">
+              <label for="producto-nombre">Nombre *</label>
+              <input type="text" id="producto-nombre" required />
+            </div>
+            <div class="form-group">
+              <label for="producto-precio">Precio (S/) *</label>
+              <input type="number" step="0.01" min="0.10" id="producto-precio" required />
+            </div>
+            <div class="form-group">
+              <label for="producto-stock">Stock *</label>
+              <input type="number" min="0" id="producto-stock" required />
+            </div>
+            <div class="form-group">
+              <label for="producto-categoria">Categoría * (desde /categorias/resumen)</label>
+              <select id="producto-categoria" required></select>
+            </div>
+            <div class="form-group">
+              <label for="producto-proveedor">Proveedor * (desde /proveedores/resumen)</label>
+              <select id="producto-proveedor" required></select>
+            </div>
+            <div class="form-group full-width">
+              <label for="producto-descripcion">Descripción *</label>
+              <input type="text" id="producto-descripcion" required />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Guardar Producto</button>
+            <button type="button" class="btn btn-outline" onclick="cerrarForm('producto-form')">Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECCION 3: CLIENTES -->
+      <!-- ================================================================ -->
+      <section id="tab-clientes" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Gestión de Clientes</h2>
+            <p>Recurso principal (Integrante 3) · Registro y puntos de fidelidad</p>
+          </div>
+          <div class="resumen-box">
+            <label for="clientes-resumen-select">Listado corto (/clientes/resumen):</label>
+            <select id="clientes-resumen-select"></select>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="clientes-buscar" placeholder="Buscar por documento, nombres, teléfono o dirección..." />
+          <button class="btn btn-secondary" onclick="cargarClientes(1)">Buscar</button>
+          <div class="id-lookup">
+            <input type="number" id="clientes-id-input" min="1" placeholder="ID (ej. 1 o 999)" />
+            <button class="btn btn-outline" onclick="consultarPorId('clientes')">Consultar por ID</button>
+          </div>
+          <button class="btn btn-primary" id="btn-nuevo-cliente" onclick="abrirFormCliente()">+ Nuevo Cliente</button>
+        </div>
+        <div id="clientes-id-result" class="id-result-box hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Documento</th>
+                <th>Nombres</th>
+                <th>Teléfono</th>
+                <th>Correo</th>
+                <th>Dirección</th>
+                <th>Referencia</th>
+                <th>Puntos</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="clientes-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button class="btn btn-outline btn-sm" id="clientes-prev">Anterior</button>
+          <span id="clientes-page-info">Página 1 de 1</span>
+          <button class="btn btn-outline btn-sm" id="clientes-next">Siguiente</button>
+        </div>
+
+        <form id="cliente-form" class="card-form hidden">
+          <h3 id="cliente-form-title">Registrar Cliente</h3>
+          <input type="hidden" id="cliente-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="cliente-documento">Documento (DNI/RUC) *</label>
+              <input type="text" id="cliente-documento" required />
+            </div>
+            <div class="form-group">
+              <label for="cliente-nombres">Nombres / Razón Social *</label>
+              <input type="text" id="cliente-nombres" required />
+            </div>
+            <div class="form-group">
+              <label for="cliente-telefono">Teléfono *</label>
+              <input type="text" id="cliente-telefono" required />
+            </div>
+            <div class="form-group">
+              <label for="cliente-correo">Correo (opcional)</label>
+              <input type="email" id="cliente-correo" />
+            </div>
+            <div class="form-group">
+              <label for="cliente-direccion">Dirección *</label>
+              <input type="text" id="cliente-direccion" required />
+            </div>
+            <div class="form-group">
+              <label for="cliente-referencia">Referencia *</label>
+              <input type="text" id="cliente-referencia" required />
+            </div>
+            <div class="form-group">
+              <label for="cliente-puntos">Puntos de Fidelidad</label>
+              <input type="number" min="0" id="cliente-puntos" value="0" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Guardar Cliente</button>
+            <button type="button" class="btn btn-outline" onclick="cerrarForm('cliente-form')">Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- SECCION 4: PROVEEDORES -->
+      <!-- ================================================================ -->
+      <section id="tab-proveedores" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Gestión de Proveedores</h2>
+            <p>Recurso principal (Integrante 4) · Abastecimiento de insumos y productos</p>
+          </div>
+          <div class="resumen-box">
+            <label for="proveedores-resumen-select">Listado corto (/proveedores/resumen):</label>
+            <select id="proveedores-resumen-select"></select>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input type="text" id="proveedores-buscar" placeholder="Buscar por RUC, razón social, contacto o rubro..." />
+          <button class="btn btn-secondary" onclick="cargarProveedores(1)">Buscar</button>
+          <div class="id-lookup">
+            <input type="number" id="proveedores-id-input" min="1" placeholder="ID (ej. 1 o 999)" />
+            <button class="btn btn-outline" onclick="consultarPorId('proveedores')">Consultar por ID</button>
+          </div>
+          <button class="btn btn-primary" id="btn-nuevo-proveedor" data-admin-only="true" onclick="abrirFormProveedor()">+ Nuevo Proveedor</button>
+        </div>
+        <div id="proveedores-id-result" class="id-result-box hidden"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>RUC</th>
+                <th>Razón Social</th>
+                <th>Contacto</th>
+                <th>Teléfono</th>
+                <th>Correo</th>
+                <th>Rubro</th>
+                <th>Dirección</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="proveedores-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button class="btn btn-outline btn-sm" id="proveedores-prev">Anterior</button>
+          <span id="proveedores-page-info">Página 1 de 1</span>
+          <button class="btn btn-outline btn-sm" id="proveedores-next">Siguiente</button>
+        </div>
+
+        <form id="proveedor-form" class="card-form hidden">
+          <h3 id="proveedor-form-title">Registrar Proveedor</h3>
+          <input type="hidden" id="proveedor-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="proveedor-ruc">RUC (11 dígitos) *</label>
+              <input type="text" id="proveedor-ruc" maxlength="11" required />
+            </div>
+            <div class="form-group">
+              <label for="proveedor-razon">Razón Social *</label>
+              <input type="text" id="proveedor-razon" required />
+            </div>
+            <div class="form-group">
+              <label for="proveedor-contacto">Contacto *</label>
+              <input type="text" id="proveedor-contacto" required />
+            </div>
+            <div class="form-group">
+              <label for="proveedor-telefono">Teléfono *</label>
+              <input type="text" id="proveedor-telefono" required />
+            </div>
+            <div class="form-group">
+              <label for="proveedor-correo">Correo (opcional)</label>
+              <input type="email" id="proveedor-correo" />
+            </div>
+            <div class="form-group">
+              <label for="proveedor-rubro">Rubro *</label>
+              <input type="text" id="proveedor-rubro" required />
+            </div>
+            <div class="form-group full-width">
+              <label for="proveedor-direccion">Dirección *</label>
+              <input type="text" id="proveedor-direccion" required />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Guardar Proveedor</button>
+            <button type="button" class="btn btn-outline" onclick="cerrarForm('proveedor-form')">Cancelar</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="./js/app.js"></script>
+</body>
+</html>
